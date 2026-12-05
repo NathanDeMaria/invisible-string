@@ -111,45 +111,19 @@ jobs:
           curl -fsS --retry 10 --retry-all-errors --retry-delay 6 "$URL/healthz"
           echo
 
-          # 2. It can reach the bucket. /api/leagues lists prefixes, so this
-          #    fails on a missing s3:ListBucket -- which /healthz would not
-          #    notice.
-          leagues=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 6 \
-            "$URL/api/leagues")
-          count=$(echo "$leagues" | jq 'length')
-          echo "leagues published: $count"
-
-          # An empty list used to pass with a warning, from back when the
-          # service could exist before anything had ever been published. That
-          # window is closed -- seeding is `scripts/seed-artifacts.sh` now --
-          # and tolerating empty costs more than it saves, because the API
-          # skips releases it can't parse (DESIGN.md section 2). So a bucket
-          # full of artifacts from an older schema produces exactly the same
-          # empty list as a bucket with nothing in it, and from out here the
-          # two are indistinguishable. Treating empty as a pass is how a
-          # schema change ships green and serves an empty site.
-          if [ "$count" -eq 0 ]; then
-            echo "::error::/api/leagues is empty. Either nothing is published, or"
-            echo "::error::every artifact is unreadable and the API skipped it."
-            echo "::error::Run ./scripts/seed-artifacts.sh, which validates before"
-            echo "::error::it uploads. Service logs name any skipped release."
+          # 2. The login gate is up. The whole site sits behind one shared
+          #    password (DESIGN.md), and CI deliberately does not hold it, so
+          #    this cannot read data. An API call without a cookie must be
+          #    refused: a 200 here means the site is serving open.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$URL/api/leagues")
+          if [ "$code" != "401" ]; then
+            echo "::error::/api/leagues answered $code without a session; want 401"
             exit 1
           fi
 
-          # 3. Rows actually come back. This is the assertion that earns its
-          #    keep: /healthz passes while GetObject is broken.
-          league=$(echo "$leagues" | jq -r '.[0].league')
-          body=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 6 \
-            "$URL/api/leagues/$league/ratings")
-          echo "$body" | jq -e '.ratings | length > 0' > /dev/null
-          echo "$body" | jq -r '"\(.league)/\(.model): \(.ratings | length) teams"'
-
-          # 4. The SPA is served from the same origin, so a deep link must
-          #    return HTML rather than a 404 (DESIGN.md section 4). Independent
-          #    of whether any data exists -- the route is resolved in the
-          #    browser, so all this proves is that the fallback is wired up.
-          curl -fsS "$URL/mens/ratings" | grep -q '<div id="root"' \
-            || { echo "::error::SPA fallback did not serve index.html"; exit 1; }
+          # 3. The login page is served.
+          curl -fsS "$URL/login" | grep -q 'action="/login"' \
+            || { echo "::error::/login did not serve the login form"; exit 1; }
 
       - name: Summary
         if: always()
