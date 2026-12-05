@@ -63,7 +63,7 @@ packages = ["app"]
 [tool.uv.sources]
 # Pinned by rev (DESIGN.md sections 8 and 9.6, 16 and 16.8): bumping either is
 # manual, and what each comment above says about why still applies.
-cassandra = { git = "https://github.com/NathanDeMaria/cassandra.git", rev = "35f6d6e65cfd90dee5e574084a4f96a447390567" }
+cassandra = { git = "https://github.com/NathanDeMaria/cassandra.git", rev = "92eb90df6cdcb811299e7b906eef0940f5a5083b" }
 lucky-ones = { git = "https://github.com/NathanDeMaria/the-lucky-ones.git", rev = "6cbc46673b618153e6773bb3bde3b17901ea621f" }
 # say-youll-remember-me pins call-it-what-you-want in its own [tool.uv.sources],
 # and uv reads that, so it would conflict with cassandra's pin of the same
